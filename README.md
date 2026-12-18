@@ -1,20 +1,40 @@
 # Konvib – lidmaatschap, bijenvolken & FAVV-zoek (Chrome-extensie)
 
+## Wat het doet
+
 Op `https://leden.konvib.be/lidmaatschappen/` krijgt elke lidrij drie tools:
 
-1. **“+ lidmaatschap”** (groen) — maakt met één klik een nieuw lidmaatschap aan, exact zoals de POST van `/leden/<ledenid>/lidmaatschappen/nieuw/`, met de standaardwaarden van dat formulier (nieuwste werkjaar + Hoofdlid).
-2. **“volken”-veld + ✓** — het aantal bijenvolken van het werkjaar van de rij; Enter of ✓ slaat op zoals de pagina `/contacten/<contactid>/bijenvolken/<jaar>/bewerken/` dat doet. De **geregistreerde aantallen staan meteen in de velden** (één ophaal per werkjaar via `/bijenvolken/?jaar=…`). Opslaan wordt **geverifieerd**: na de POST wordt het formulier opnieuw gelezen en pas als het aantal er echt staat (én het vinkje “nog geen opgave” uit staat) krijg je een ✓ — zo kan een opslag niet meer stilletjes mislopen. Bij leden met meerdere standen wordt niet blind ingevuld (placeholder “totaal N”; het veld schrijft stand 1).
-3. **“FAVV”** (blauw, achter de naam) — zoekt het **OP Uniek Nr** van de imker via FAVV FoodWeb en **slaat het met één klik op in KonVIB**: klik op een resultaat = FAVV-nummer direct weggeschreven in het contact (`/contacten/<id>/bewerken/`, veld `favv_nummer`); alt+klik = alleen kopiëren; ↗ opent de FoodWeb-operatorpagina.
+1. **“+ lidmaatschap”** (groen) — maakt met één klik een nieuw lidmaatschap aan met de standaardwaarden van het nieuw-formulier (nieuwste werkjaar + Hoofdlid).
+2. **“volken”-veld + ✓** — het aantal bijenvolken van het werkjaar van de rij; Enter of ✓ slaat op zoals de pagina “Opgave bijenvolken” dat doet. De geregistreerde aantallen staan meteen in de velden.
+3. **“FAVV”** (blauw, achter de naam) — zoekt het **OP Uniek Nr** van de imker via FAVV FoodWeb; klik op een resultaat slaat het op als FAVV-nummer van het contact, alt+klik kopieert het alleen.
 
-## Installatie (lokaal laden)
+Elke klik op “+ lidmaatschap” is een echte aanmaking (€ 35); elke ✓ bij volken is een echte opgave.
 
-1. Open `chrome://extensions` → **Ontwikkelaarsmodus** aan.
-2. **Uitgepakte extensie laden** → kies deze map (`konvib-lidmaatschap-knop`).
+## Installatie
+
+1. Open `chrome://extensions` en zet **Ontwikkelaarsmodus** aan.
+2. Klik **Uitgepakte extensie laden** en kies de map `konvib-lidmaatschap-knop`.
 3. Ververs de ledenlijst (F5) als die al open stond.
 
-Ingelogd zijn op leden.konvib.be is nodig; de extensie gebruikt je sessie.
+Je moet ingelogd zijn op leden.konvib.be; de extensie gebruikt je sessie.
 
-## Hoe de FAVV-zoek werkt (getest)
+---
+
+## Hoe het werkt
+
+### “+ lidmaatschap”
+
+- Doet exact dezelfde POST als die van `/leden/<ledenid>/lidmaatschappen/nieuw/`, met de standaardwaarden van dat formulier (nieuwste werkjaar + Hoofdlid).
+- Alt+klik = de nieuw-pagina gewoon openen om zelf te kiezen.
+
+### “volken”-veld
+
+- Slaat op zoals de pagina `/contacten/<contactid>/bijenvolken/<jaar>/bewerken/` dat doet.
+- De geregistreerde aantallen staan meteen in de velden (één ophaal per werkjaar via `/bijenvolken/?jaar=…`).
+- Opslaan wordt **geverifieerd**: na de POST wordt het formulier opnieuw gelezen en pas als het aantal er echt staat (én het vinkje “nog geen opgave” uit staat) krijg je een ✓ — zo kan een opslag niet meer stilletjes mislopen.
+- Bij leden met meerdere standen wordt niet blind ingevuld (placeholder “totaal N”; het veld schrijft stand 1).
+
+### FAVV-zoek (getest)
 
 - Klik → de contactpagina van het lid wordt gelezen: naam (h1), postcode+gemeente (uit het adresblok) en het bestaande **FAVV-nummer**. Staat dat nummer er al in, dan wordt het gewoon getoond zonder zoekactie.
 - Anders zoekt de **background service worker** op `foodweb.be/operator/Public/SearchOperator.aspx`:
@@ -31,7 +51,6 @@ Ingelogd zijn op leden.konvib.be is nodig; de extensie gebruikt je sessie.
 
 - **PAP-filter “Imker - houden bijen” (PAP Id 684) kan niet via FoodWeb’s publieke zoekfunctie**: het zoekformulier heeft geen activiteitsfilter, de resultaattabel bevat geen activiteitenkolom en de operatorpagina toont voor particulieren geen activiteiten (alleen “Geen enkele erkenning/toelating”). De enige openbare bron met PAP Id 684 is de CSV (`static.favv.be/bo-documents/inter_actieve_actoren_NL.csv`, 84 MB, ~11 400 imker-rijen) — maar die bevat **geen namen**, dus op naam zoeken kan alleen via FoodWeb. (Mogelijke uitbreiding: de CSV één keer in de worker downloaden en cachen, en een gevonden nummer daartegen verifiëren.)
 - De volken-opslag en de lidmaatschapsknop gebruiken de standaardwaarden; afwijkende keuzes (ander lidtype/werkjaar, meerdere bijenstanden) doen met Alt-klik / de volledige pagina.
-- Elke klik op “+ lidmaatschap” is een echte aanmaking (€ 35); elke ✓ bij volken is een echte opgave.
 
 ## Bestanden
 
