@@ -31,7 +31,10 @@
   const FAVV_CHIP_CLASS = "konvib-favv-chip";
   const FAVV_LINK_CLASS = "konvib-favv-link";
   const STYLE_ID = "konvib-nlw-style";
-  const volkenCache = new Map(); // `${contactId}-${jaar}` -> huidig aantal (string)
+  // Geregistreerde stand per contact+werkjaar, uit het jaaroverzicht
+  // (/bijenvolken/?jaar=…) en bijgewerkt na elke eigen opslag.
+  const volkenStand = new Map(); // `${contactId}-${jaar}` -> { aantal, datum, multi }
+  const volkenInputs = []; // { input, contactId, jaar } — voor bulk-invullen
 
   // ---------------------------------------------------------------- stijl
   function injectStyle() {
@@ -254,12 +257,56 @@
     );
   }
 
-  // Huidig aantal ophalen zodra het veld focus krijgt (één keer per rij+jaar).
+  // Alle geregistreerde aantallen van een werkjaar in één keer ophalen
+  // (één request per jaar) zodat de velden meteen zichtbaar gevuld zijn.
+  // Leden met meerdere standen worden gemarkeerd: de overzichtskolom toont
+  // dan een totaal, en blind stand-0 overschrijven is niet veilig.
+  async function laadVolkenOverzicht(jaar) {
+    try {
+      const res = await fetch(`/bijenvolken/?jaar=${jaar}`, { credentials: "same-origin" });
+      if (!res.ok) return;
+      const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+      for (const rij of doc.querySelectorAll("table tbody tr")) {
+        const link = rij.querySelector('a[href^="/contacten/"]');
+        const m = link ? (link.getAttribute("href") || "").match(CONTACT_ID_RE) : null;
+        if (!m) continue;
+        const cellen = rij.cells;
+        const aantal = cellen[2] ? cellen[2].textContent.replace(/\s+/g, " ").trim() : "";
+        const standenTxt = cellen[3] ? cellen[3].textContent.replace(/\s+/g, " ") : "";
+        const datum = cellen[4] ? cellen[4].textContent.trim() : "";
+        volkenStand.set(`${m[1]}-${jaar}`, {
+          aantal,
+          datum,
+          multi: /Stand\s*2/i.test(standenTxt),
+        });
+      }
+    } catch {
+      /* stil: focus-prefetch blijft als fallback */
+    }
+  }
+
+  // Vullen van alle bestaande veldjes met de geladen overzichtsdata.
+  function vulVolkenInputs() {
+    for (const { input, contactId, jaar } of volkenInputs) {
+      const stand = volkenStand.get(`${contactId}-${jaar}`);
+      if (!stand || input.value !== "") continue;
+      if (stand.multi) {
+        // totaal in de kolom ≠ stand-1-aantal: niet blind invullen
+        if (stand.aantal !== "") input.placeholder = `totaal ${stand.aantal}`;
+        continue;
+      }
+      if (stand.aantal !== "") input.value = stand.aantal;
+    }
+  }
+
+  // Huidig aantal ophalen zodra het veld focus krijgt (fallback voor leden die
+  // niet in het overzicht staan, en voor stand-0 bij meerdere standen).
   async function prefillVolken(input, contactId, jaar) {
+    if (input.value !== "") return;
     const key = `${contactId}-${jaar}`;
-    if (volkenCache.has(key)) {
-      input.placeholder = "";
-      if (input.value === "") input.value = volkenCache.get(key);
+    const stand = volkenStand.get(key);
+    if (stand && !stand.multi && stand.aantal !== "") {
+      input.value = stand.aantal;
       return;
     }
     if (input.dataset.loading) return;
@@ -273,19 +320,20 @@
       const doc = new DOMParser().parseFromString(await res.text(), "text/html");
       const el = doc.querySelector('input[name="standen-0-aantal_bijenvolken"]');
       const huidig = el ? el.value : "";
-      volkenCache.set(key, huidig);
-      if (input.value === "" && document.activeElement === input) {
+      const eerdere = volkenStand.get(key) || {};
+      volkenStand.set(key, { ...eerdere, aantal: huidig });
+      if (input.value === "") {
         input.placeholder = "";
         input.value = huidig;
-      } else if (input.value === "") {
-        input.placeholder = huidig || "volken";
       }
     } finally {
       delete input.dataset.loading;
     }
   }
 
-  // Het aantal opslaan: GET formulier → velden + nieuwe waarde → POST.
+  // Het aantal opslaan: GET formulier → velden + nieuwe waarde → POST,
+  // daarna VERIFICIEERD door het formulier opnieuw te lezen. Zo krijgt de
+  // gebruiker nooit ten onrechte een ✓ te zien.
   async function saveVolken(input, contactId, jaar) {
     const raw = (input.value || "").trim();
     if (raw === "") return; // leeg veld → niets doen
@@ -299,6 +347,10 @@
 
     const data = formToParams(form);
     data.set("standen-0-aantal_bijenvolken", raw);
+    // We registreren wél een aantal: het vinkje "nog geen opgave" mag niet
+    // meegaan, anders blijft de server die status aanhouden en verdwijnt het
+    // aantal (dit was de oorzaak van "soms niet correct geregistreerd").
+    data.delete("nog_geen_opgave");
     const hasToken = !!form.querySelector('input[name="csrfmiddlewaretoken"]');
 
     const action = new URL(form.getAttribute("action") || editUrl, editUrl).href;
@@ -311,7 +363,33 @@
     });
     judgePost(postRes, await postRes.text(), (p) => p.includes("/bewerken/"));
 
-    volkenCache.set(`${contactId}-${jaar}`, raw);
+    // Verificatie: opnieuw ophalen en controleren dat de waarde echt staat
+    // (en dat het vinkje uit staat).
+    const checkRes = await fetch(editUrl, { credentials: "same-origin" });
+    if (!checkRes.ok) throw new Error(`Controle na opslaan mislukt (HTTP ${checkRes.status})`);
+    const checkDoc = new DOMParser().parseFromString(await checkRes.text(), "text/html");
+    const checkForm = findContentForm(checkDoc, 'input[name="standen-0-aantal_bijenvolken"]');
+    const checkEl = checkForm
+      ? checkForm.querySelector('input[name="standen-0-aantal_bijenvolken"]')
+      : null;
+    const nogGeen = checkForm
+      ? checkForm.querySelector('input[name="nog_geen_opgave"]')
+      : null;
+    if (!checkEl || checkEl.value !== raw || (nogGeen && nogGeen.checked)) {
+      const reden = !checkEl
+        ? "veld niet meer gevonden"
+        : nogGeen && nogGeen.checked
+          ? 'staat nog op "nog geen opgave"'
+          : `veld bevat nu "${checkEl.value}"`;
+      throw new Error(`Niet opgeslagen — ${reden}`);
+    }
+    const checkDatum = checkForm.querySelector('input[name="datum_opgave"]');
+    const eerdere = volkenStand.get(`${contactId}-${jaar}`) || {};
+    volkenStand.set(`${contactId}-${jaar}`, {
+      aantal: raw,
+      datum: checkDatum ? checkDatum.value : "",
+      multi: eerdere.multi || false,
+    });
   }
 
   function makeVolkenControls(id, jaar) {
@@ -339,6 +417,7 @@
         doSave();
       }
     });
+    volkenInputs.push({ input, contactId: id, jaar });
 
     async function doSave() {
       if ((input.value || "").trim() === "") return;
@@ -626,6 +705,7 @@
       addButtonToRow(link, id);   // + lidmaatschap en volken, in de rij
       addButtonToName(link, id);  // FAVV-zoek, achter de naam
     }
+    vulVolkenInputs(); // nieuwe veldjes meten laden overzichtsdata vullen
   }
 
   // ------------------------------------------------------------- POST: lidmaatschap
@@ -679,6 +759,22 @@
 
   // -------------------------------------------------------------- opstart
   addButtons();
+
+  // Werkjaaroverzichten laden (één request per jaar) zodat alle volken-velden
+  // meteen de geregistreerde aantallen tonen.
+  (async () => {
+    const jaren = [
+      ...new Set(
+        [...document.querySelectorAll("h2")]
+          .map((h) => parseInt(h.textContent, 10))
+          .filter((n) => !isNaN(n))
+      ),
+    ];
+    for (const jaar of jaren.sort((a, b) => b - a)) {
+      await laadVolkenOverzicht(jaar);
+      vulVolkenInputs();
+    }
+  })();
 
   // Als de pagina de lijst later (opnieuw) rendert, knoppen opnieuw plaatsen.
   let timer = null;

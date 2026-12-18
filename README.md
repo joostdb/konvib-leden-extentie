@@ -3,7 +3,7 @@
 Op `https://leden.konvib.be/lidmaatschappen/` krijgt elke lidrij drie tools:
 
 1. **“+ lidmaatschap”** (groen) — maakt met één klik een nieuw lidmaatschap aan, exact zoals de POST van `/leden/<ledenid>/lidmaatschappen/nieuw/`, met de standaardwaarden van dat formulier (nieuwste werkjaar + Hoofdlid).
-2. **“volken”-veld + ✓** — het aantal bijenvolken van het werkjaar van de rij; Enter of ✓ slaat op zoals de pagina `/contacten/<contactid>/bijenvolken/<jaar>/bewerken/` dat doet. Bij focus verschijnt de huidige waarde.
+2. **“volken”-veld + ✓** — het aantal bijenvolken van het werkjaar van de rij; Enter of ✓ slaat op zoals de pagina `/contacten/<contactid>/bijenvolken/<jaar>/bewerken/` dat doet. De **geregistreerde aantallen staan meteen in de velden** (één ophaal per werkjaar via `/bijenvolken/?jaar=…`). Opslaan wordt **geverifieerd**: na de POST wordt het formulier opnieuw gelezen en pas als het aantal er echt staat (én het vinkje “nog geen opgave” uit staat) krijg je een ✓ — zo kan een opslag niet meer stilletjes mislopen. Bij leden met meerdere standen wordt niet blind ingevuld (placeholder “totaal N”; het veld schrijft stand 1).
 3. **“FAVV”** (blauw, achter de naam) — zoekt het **OP Uniek Nr** van de imker via FAVV FoodWeb en **slaat het met één klik op in KonVIB**: klik op een resultaat = FAVV-nummer direct weggeschreven in het contact (`/contacten/<id>/bewerken/`, veld `favv_nummer`); alt+klik = alleen kopiëren; ↗ opent de FoodWeb-operatorpagina.
 
 ## Installatie (lokaal laden)
