@@ -658,7 +658,14 @@
       toonResultaten(resSpan, antw.rows, info.naam, info.gemeente, contactId);
     } catch (err) {
       resSpan.textContent = "";
-      const chip = maakChip("fout", String(err.message || err), null);
+      const boodschap = String(err.message || err);
+      const kort =
+        /failed to fetch|networkerror|enotfound|servfail/i.test(boodschap)
+          ? "FoodWeb onbereikbaar"
+          : boodschap.length > 45
+            ? boodschap.slice(0, 45) + "…"
+            : boodschap;
+      const chip = maakChip("fout · " + kort, boodschap, null);
       chip.classList.add("leeg");
       resSpan.appendChild(chip);
       console.error("[Konvib] FAVV-zoek mislukt:", err);
