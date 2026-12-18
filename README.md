@@ -20,7 +20,7 @@ Ingelogd zijn op leden.konvib.be is nodig; de extensie gebruikt je sessie.
 - Klik → de contactpagina van het lid wordt gelezen: naam (h1), postcode+gemeente (uit het adresblok) en het bestaande **FAVV-nummer**. Staat dat nummer er al in, dan wordt het gewoon getoond zonder zoekactie.
 - Anders zoekt de **background service worker** op `foodweb.be/operator/Public/SearchOperator.aspx`:
   1. GET de zoekpagina (ASP.NET: `__VIEWSTATE`/`__EVENTVALIDATION` uitlezen);
-  2. POST met `Denomination` = de naam, eerst omgedraaid (“De Bock Joost”), dan zoals KonVIB ze toont (“Joost De Bock”) — max. 2 verzoeken;
+  2. POST met `Denomination` = de naam, eerst omgedraaid (“Janssens Jan”), dan zoals KonVIB ze toont (“Jan Janssens”) — max. 2 verzoeken;
   3. resultaattabel parsen → nummer + naam, beste match bovenaan (exacte naammatch wint);
   4. per topkandidaat (max. 5) de **operatorpagina** ophalen: die toont in de Koppeling(en)-tabel de **FAVV-gemeente** van de registratie (bijv. “Eke”) én alle gelinkte nummers — getoond in de chip en gebruikt om kandidaten met een overeenkomende woonplaats naar boven te sorteren (nooit als filter: FAVV-gemeente kan afwijken van de woonplaats in KonVIB).
 - **Klik op een resultaat = opslaan in KonVIB**: de knop schrijft het **OP-nummer** (altijd het nummer zónder voorloop-0, ook als je op de LNO-chip klikt) als `favv_nummer` in `/contacten/<id>/bewerken/` — via GET formulier + CSRF-token + POST met alle overige velden ongewijzigd (zelfde patroon als de volken-opslag). De chip wordt dan “✓ opgeslagen”. Alt+klik kopieert het nummer alleen. Staat er al een FAVV-nummer in KonVIB, dan toont de knop dat zonder te zoeken (klik = kopiëren).
