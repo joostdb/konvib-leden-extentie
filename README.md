@@ -8,6 +8,7 @@ Op `https://leden.konvib.be/lidmaatschappen/` krijgt elke lidrij drie tools:
 
 ## Installatie (lokaal laden)
 
+0. Download de zip-file onder de knop **code*
 1. Open `chrome://extensions` → **Ontwikkelaarsmodus** aan.
 2. **Uitgepakte extensie laden** → kies deze map (`konvib-lidmaatschap-knop`).
 3. Ververs de ledenlijst (F5) als die al open stond.
